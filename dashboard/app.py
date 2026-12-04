@@ -14,13 +14,15 @@ st.set_page_config(page_title="Bus Demand and Vehicle Allocation", page_icon=str
 
 st.markdown("""<style>
 /* ---- look: dark green, white rounded cards on a soft grey ground ---- */
-.hdr{position:fixed;top:0;left:0;right:0;height:3.6rem;z-index:999980;background:linear-gradient(90deg,#05442a 0%,#0a6b3d 50%,#05442a 100%);
+.hdr{position:fixed;top:0;left:0;right:0;height:3.6rem;z-index:1000000;pointer-events:none;background:linear-gradient(90deg,#05442a 0%,#0a6b3d 50%,#05442a 100%);
   display:flex;align-items:center;justify-content:center;text-align:center;border-bottom:3px solid #0aa75c;box-shadow:0 3px 14px rgba(5,68,42,.25)}
 .hdr-t{color:#fff;font-size:1.5rem;font-weight:800;line-height:1.2;letter-spacing:.4px}
 @media (max-width:900px){.hdr-t{font-size:1rem}}
-.ftr{position:fixed;bottom:0;left:0;right:0;height:2rem;z-index:999979;background:#dcd8d8;display:flex;align-items:center;justify-content:center;
+.ftr{position:fixed;bottom:0;left:0;right:0;height:2rem;z-index:999979;pointer-events:none;background:#dcd8d8;display:flex;align-items:center;justify-content:center;
   font-size:.72rem;color:#4b564f;text-align:center;padding:0 1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-testid="stSidebar"]{top:3.6rem!important;height:calc(100vh - 5.6rem)!important}
+[data-testid="stHeader"]{height:0!important;min-height:0!important;overflow:visible!important;background:transparent!important;box-shadow:none!important;z-index:1000002!important}
+[data-testid="stExpandSidebarButton"]{position:fixed!important;top:.55rem;left:.6rem;z-index:1000001;pointer-events:auto;opacity:1!important;visibility:visible!important}
 [data-testid="stExpandSidebarButton"],[data-testid="stExpandSidebarButton"] *{color:#fff!important}
 [data-testid="stSidebar"] .stButton>button{font-size:.72rem;padding:.2rem .6rem;min-height:1.9rem;border-radius:12px}
 [data-testid="stSidebar"] .stButton>button p{font-size:.72rem}
