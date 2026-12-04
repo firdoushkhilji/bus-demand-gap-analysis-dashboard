@@ -7,27 +7,55 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as stc
-from common import ASSETS, load, components, logo_svg
+from common import ASSETS, load, components
 
 st.set_page_config(page_title="Bus Demand and Vehicle Allocation", page_icon=str(ASSETS / "bus_icon.png"),
                    layout="wide", initial_sidebar_state="expanded")
 
 st.markdown("""<style>
-.hdr{background:#141414;border-bottom:4px solid #c1121f;border-radius:8px;padding:.7rem 1.1rem;margin:0 0 .6rem 0;
-  display:flex;align-items:center;gap:.9rem}
-.hdr svg{height:44px;width:auto;flex:none}
-.hdr-t{color:#faf7f1;font-size:1.45rem;font-weight:800;line-height:1.15}
-.hdr-s{color:#d9cfbb;font-size:.85rem;margin-top:.1rem}
-@media (max-width:900px){.hdr-t{font-size:1.1rem}.hdr-s{display:none}}
-.block-container{padding-top:3.4rem;padding-bottom:0.4rem;max-width:100%}
-[data-testid="stMetricValue"]{font-size:1.45rem}
-[data-testid="stMetricLabel"] p{font-size:0.74rem;white-space:normal;line-height:1.15}
+/* ---- look: dark green, white rounded cards on a soft grey ground ---- */
+.hdr{position:fixed;top:0;left:0;right:0;height:3.6rem;z-index:999980;background:linear-gradient(90deg,#05442a 0%,#0a6b3d 50%,#05442a 100%);
+  display:flex;align-items:center;justify-content:center;text-align:center;border-bottom:3px solid #0aa75c;box-shadow:0 3px 14px rgba(5,68,42,.25)}
+.hdr-t{color:#fff;font-size:1.5rem;font-weight:800;line-height:1.2;letter-spacing:.4px}
+@media (max-width:900px){.hdr-t{font-size:1rem}}
+.ftr{position:fixed;bottom:0;left:0;right:0;height:2rem;z-index:999979;background:#dcd8d8;display:flex;align-items:center;justify-content:center;
+  font-size:.72rem;color:#4b564f;text-align:center;padding:0 1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-testid="stSidebar"]{top:3.6rem!important;height:calc(100vh - 5.6rem)!important}
+[data-testid="stExpandSidebarButton"],[data-testid="stExpandSidebarButton"] *{color:#fff!important}
+[data-testid="stSidebar"] .stButton>button{font-size:.72rem;padding:.2rem .6rem;min-height:1.9rem;border-radius:12px}
+[data-testid="stSidebar"] .stButton>button p{font-size:.72rem}
+[data-testid="stRadio"] [role="radiogroup"]{flex-wrap:nowrap!important;gap:.2rem .9rem}
+[data-testid="stRadio"] label p,[data-testid="stToggle"] p{white-space:nowrap}
+/* tabs: never cut the labels, wrap onto a second line instead */
+[data-baseweb="tab-list"]{flex-wrap:wrap!important;gap:.1rem .6rem;overflow:visible!important}
+[data-baseweb="tab-list"] button[data-baseweb="tab"]{flex:0 0 auto;white-space:nowrap;max-width:none!important;padding-left:.3rem;padding-right:.3rem}
+[data-baseweb="tab-list"] button[data-baseweb="tab"] p{overflow:visible!important;text-overflow:clip!important;max-width:none!important;white-space:nowrap}
+[data-baseweb="tab-border"],[data-baseweb="tab-highlight"]{display:none}
+button[data-baseweb="tab"][aria-selected="true"]{border-bottom:3px solid #0aa75c}
+.block-container{padding-top:5.4rem;padding-bottom:3rem;max-width:100%}
+[data-testid="stSidebar"]{background:#fff;border-radius:0;box-shadow:4px 0 24px rgba(0,0,0,.05)}
 [data-testid="stSidebar"] .block-container{padding-top:1.2rem}
 [data-testid="stSidebarHeader"]{height:2.2rem;min-height:0;padding:.3rem .8rem 0}
 [data-testid="stSidebarUserContent"]{padding-top:.3rem!important}
+/* KPI tiles */
+[data-testid="stMetric"]{background:#fff;border-radius:18px;padding:.8rem 1rem;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+[data-testid="stMetricValue"]{font-size:1.55rem;font-weight:800;color:#05442a}
+[data-testid="stMetricLabel"] p{font-size:0.74rem;white-space:normal;line-height:1.15;color:#5f6b64}
+/* cards: bordered containers, expanders, charts */
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]),
+[data-testid="stExpander"]{background:#fff;border:0!important;border-radius:20px!important;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+[data-testid="stPlotlyChart"]{background:#fff;border-radius:20px;padding:.4rem;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+[data-testid="stDataFrame"]{border-radius:16px;overflow:hidden}
+[data-baseweb="select"]>div,[data-testid="stTextInput"] input{border-radius:14px!important;border:0!important;background:#fff!important}
+.stButton>button{border-radius:14px;border:0;background:#05442a;color:#fff;font-weight:600}
+.stButton>button:hover{background:#0a6b3d;color:#fff}
 h3{padding:0 0 .1rem 0!important;margin:0!important}
-h4{color:#141414;border-left:5px solid #c1121f;padding-left:.6rem!important}
-.note{background:#efe7d6;border-left:4px solid #141414;border-radius:6px;padding:.55rem .8rem;font-size:.9rem}
+h4{color:#05442a;border-left:5px solid #0aa75c;padding-left:.6rem!important}
+.note{background:#e3f3ea;border-left:4px solid #05442a;border-radius:12px;padding:.55rem .8rem;font-size:.9rem}
+/* side navigation: current page is a dark green pill */
+a[data-testid="stSidebarNavLink"]{border-radius:14px}
+a[data-testid="stSidebarNavLink"][aria-current="page"]{background:#05442a!important;color:#fff!important}
+a[data-testid="stSidebarNavLink"][aria-current="page"] *{color:#fff!important}
 [data-testid="stAppDeployButton"],[data-testid="stToolbarActions"],[data-testid="stMainMenu"],.stDeployButton,#MainMenu{display:none!important}
 </style>""", unsafe_allow_html=True)
 
@@ -46,23 +74,25 @@ pages = [
     st.Page("views/evaluation.py", title="Evaluation", icon=":material/fact_check:"),
     st.Page("views/about.py", title="Method and limits", icon=":material/info:"),
 ]
-pg = st.navigation(pages, position="top")
+pg = st.navigation({"MENU": pages}, position="sidebar")   # page tabs sit at the top of the side panel; the weights go below them
 
 # ---------- header: banner, then city and area type (apply to every page) ----------
-st.markdown(f"""<div class="hdr">{logo_svg()}<div><div class="hdr-t">Bus demand and vehicle allocation across England</div>
-<div class="hdr-s">Where bus service falls short of need, and how a fixed fleet could be reallocated &middot; 33,755 neighbourhoods (LSOAs)</div></div></div>""",
+st.markdown('<div class="hdr"><div class="hdr-t">Bus demand and vehicle allocation across England</div></div>'
+            '<div class="ftr">MSc dissertation prototype (Coventry University) &middot; not an operational planning tool &middot; open data under the Open Government Licence v3.0</div>',
             unsafe_allow_html=True)
-las = ["All England"] + sorted(df["la"].unique())
-pc1, pc2, pc3 = st.columns([1.3, 1.5, 3])
-place = pc1.selectbox("City / local authority", las, label_visibility="collapsed", key="place_sel",
-                      help="Type to search, e.g. Manchester, Leeds, Bristol. Applies to every page.")
-area = pc2.radio("Area type", ["All", "Urban", "Rural"], horizontal=True, label_visibility="collapsed", key="area_sel")
+on_about = pg.title == "Method and limits"   # that page covers all of England, so it has no city filter
+place, area = "All England", "All"
+if not on_about:
+    las = ["All England"] + sorted(df["la"].unique())
+    pc1, pc2, pc3 = st.columns([1.6, 2.2, 2.4])
+    place = pc1.selectbox("City / local authority", las, label_visibility="collapsed", key="place_sel",
+                          help="Type to search, e.g. Manchester, Leeds, Bristol. Applies to every page.")
+    area = pc2.radio("Area type", ["All", "Urban", "Rural"], horizontal=True, label_visibility="collapsed", key="area_sel")
 
 # ---------- score weights (sidebar, apply to every page) ----------
 DEFAULT_W = {"access": 30, "supply": 30, "density": 20, "deprivation": 20}
-with st.sidebar.expander("Score weights: test the ranking", expanded=True):
-    st.caption("The gap score mixes four things. How much each counts is a judgement, so test it: move a slider and see whether the "
-               "worst-served areas stay the same. Weights are rescaled to add up to 100%.")
+with st.sidebar.expander("Adjust score weights", expanded=True):
+    st.caption("Move a slider to test whether the worst-served areas change.")
     if st.button("Reset to default weights", use_container_width=True):
         for k in DEFAULT_W:
             st.session_state[f"w_{k}"] = DEFAULT_W[k]
@@ -103,7 +133,7 @@ else:
         f"**Effective weights:** {share['access']}% / {share['supply']}% / {share['density']}% / {share['deprivation']}%\n\n"
         f"**Same worst-served 10% as the default weights:** {same:.0%}\n\n"
         f"**Rural share of that group:** {rural_now:.0%} (default {rural_base:.0%})")
-st.sidebar.caption("Weights change the score, map and lists. The vehicle allocation is pre-computed with the default weights and does not change.")
+st.sidebar.caption("The vehicle allocation always uses the default weights.")
 
 # Apply the city and area-type filters; every page works from this filtered "view"
 view = d
@@ -115,7 +145,8 @@ view = view.copy()
 if len(view) == 0:
     st.warning("No neighbourhoods match these filters. Try 'All' area type.")
     st.stop()
-pc3.caption(f"Showing **{place}** · {len(view):,} neighbourhoods. Higher score = bigger gap between need and provision.")
+if not on_about:
+    pc3.caption(f"Showing **{place}** · {len(view):,} neighbourhoods.")
 
 # a refresh (new session) on another page goes back to Overview: click the Overview tab once.
 # (Streamlit's frame can't change the browser URL itself, so this uses the in-app navigation link.)
@@ -125,35 +156,12 @@ if "_boot" not in st.session_state:
         stc.html("""<script>
         const doc = window.parent.document; let n = 0;
         const t = setInterval(() => {
-          const a = [...doc.querySelectorAll('a[data-testid="stTopNavLink"]')].find(x => x.textContent.endsWith("Overview"));
+          const a = [...doc.querySelectorAll('a[data-testid="stSidebarNavLink"]')].find(x => x.textContent.endsWith("Overview"));
           n++; if (a) { a.click(); clearInterval(t); } else if (n > 40) clearInterval(t);
         }, 150);
         </script>""", height=0)
 
-# sidebar open on Overview, collapsed on the other pages (once per page change, so a manual open/close is respected)
-if st.session_state.get("_last_page") != pg.title:
-    st.session_state["_last_page"] = pg.title
-    want = "true" if pg.title == "Overview" else "false"
-    stc.html(f"""<script>
-    const want = "{want}", doc = window.parent.document;
-    let tries = 0;
-    const t = setInterval(() => {{
-      const sb = doc.querySelector('[data-testid="stSidebar"]'); tries++;
-      if (sb) {{
-        if (sb.getAttribute("aria-expanded") !== want) {{
-          const b = want === "false" ? sb.querySelector('[data-testid="stSidebarCollapseButton"] button, button[kind="headerNoPadding"]')
-                                     : doc.querySelector('[data-testid="stExpandSidebarButton"] button, [data-testid="stExpandSidebarButton"]');
-          if (b) b.click();
-        }}
-        if (sb.getAttribute("aria-expanded") === want || tries > 30) clearInterval(t);
-      }} else if (tries > 30) clearInterval(t);
-    }}, 150);
-    </script>""", height=0)
-
 st.session_state["ctx"] = {"d": d, "view": view, "place": place, "area": area, "N": N, "w": w / w.sum(), "same_top10": same}
-# Run the page chosen in the top navigation
+# Run the page chosen in the side navigation
 pg.run()
 
-st.divider()
-st.caption("Prototype built for an MSc dissertation at Coventry University, not an operational planning tool. "
-           "Open data: DfT, ONS, MHCLG, NaPTAN and Bus Open Data Service, under the Open Government Licence v3.0.")

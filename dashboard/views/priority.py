@@ -1,23 +1,23 @@
 import plotly.graph_objects as go
 import streamlit as st
-from common import BLACK, RED, GREY
+from common import BLACK, RED, GREY, BLUE
 
 ctx = st.session_state["ctx"]
 view, place = ctx["view"], ctx["place"]
 
 st.markdown("#### Which neighbourhoods need attention first?")
-st.caption("The 100 neighbourhoods with the biggest gap between need and bus service in your selection. "
-           "Search by name, or re-rank by a different measure to see who is affected in different ways.")
+st.caption("Higher score = bigger gap between need and provision.")
 
 RANK = {"Gap score (default)": ("gap", False), "Most residents": ("population", False),
         "Furthest from a bus stop": ("dist_nearest_stop_m", False), "Fewest morning departures": ("freq_morning", True)}
-c1, c2, c3 = st.columns([1.3, 1.1, 1])
+c1, c2, c2b, c3 = st.columns([1.3, 1.1, .8, 1])
 q = c1.text_input("Search by name", placeholder="e.g. Leeds 054A, or part of a name")
-rank_by = c2.selectbox("Rank by", list(RANK), help="Only changes the order. The list is always the 100 neighbourhoods with the biggest gap "
+rank_by = c2.selectbox("Rank by", list(RANK), help="Only changes the order. The list is always the neighbourhoods with the biggest gap "
                        "that match your search, then re-ordered by this measure.")
+n_show = c2b.selectbox("Show", [10, 25, 50, 100, 250, 500], index=3, help="How many neighbourhoods to list.")
 
 pool = view[view["LSOA21NM"].str.contains(q.strip(), case=False, regex=False)] if q.strip() else view
-top = pool.nlargest(100, "gap")
+top = pool.nlargest(n_show, "gap")
 col, asc = RANK[rank_by]
 top = top.sort_values(col, ascending=asc)
 c3.download_button("Download this list (CSV)", top.assign(la=top["la"]).drop(columns=["lat", "lon"], errors="ignore").to_csv(index=False).encode(),
@@ -55,7 +55,7 @@ with right:
     else:
         cnt = top["cluster_name"].value_counts().sort_values()
         title = "What service do they get?"
-    fig = go.Figure(go.Bar(x=cnt.values, y=cnt.index, orientation="h", marker_color=RED))
+    fig = go.Figure(go.Bar(x=cnt.values, y=cnt.index, orientation="h", marker_color=BLUE))
     fig.update_layout(title=dict(text=title, font=dict(size=13)), height=470, margin=dict(l=10, r=10, t=35, b=10),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", xaxis_title="Neighbourhoods in the list")
     st.plotly_chart(fig, width="stretch")

@@ -7,6 +7,12 @@ view, N, W, place = ctx["view"], ctx["N"], ctx["w"], ctx["place"]
 st.markdown("#### Method and limits")
 st.caption("A decision-support prototype built for an MSc dissertation (Coventry University). Not an operational planning tool.")
 
+with st.expander("How to use this dashboard"):
+    st.markdown("- **Choose a place.** Use the city and area-type filters at the top of each page (all pages except this one).\n"
+                "- **Read the map.** Each dot is a neighbourhood. Change the map layer in the side panel.\n"
+                "- **Adjust score weights.** The weights are a judgement. Move them and see whether the worst-served areas change.\n"
+                "- **Go deeper.** Use the menu for the priority list, the vehicle allocation, time-of-day patterns and the evaluation.")
+
 st.markdown("**From open data to a vehicle allocation**")
 steps = [("1. Collect", "Bus stops, timetables, boundaries, population, deprivation: open data only"),
          ("2. Score", "Four measures per neighbourhood, scaled 0-1 and combined into a gap score"),
@@ -31,13 +37,13 @@ raw = {"access": (f"{row['dist_nearest_stop_m']:,.0f} m to nearest stop", "Far f
 tb = pd.DataFrame({"Measure": [raw[k][1] for k in N.columns], "Raw value": [raw[k][0] for k in N.columns],
                    "Scaled 0-1": [N.loc[idx, k] for k in N.columns], "Weight": [W[k] * 100 for k in N.columns],
                    "Contribution": [N.loc[idx, k] * W[k] for k in N.columns]})
-st.markdown(f"**{row['LSOA21NM']}** ({row['la']}), {pick.lower()} in {place}")
+st.markdown(f"**{row['LSOA21NM']}** ({row['la']}), {pick.lower()} in England")
 st.dataframe(tb, hide_index=True, width="stretch", column_config={
     "Scaled 0-1": st.column_config.ProgressColumn(format="%.2f", min_value=0, max_value=1),
     "Weight": st.column_config.NumberColumn(format="%.0f%%"),
     "Contribution": st.column_config.NumberColumn(format="%.3f")})
 st.markdown(f'<div class="note">Gap score = sum of the contributions = <b>{tb["Contribution"].sum():.2f}</b>. '
-            'Scaled 0-1 means the value relative to the rest of England (0 = best 1%, 1 = worst 1%). The weights are the ones set in the sidebar.</div>',
+            'Scaled 0-1 means the value relative to the rest of England (0 = best 1%, 1 = worst 1%). The weights are the ones set under Adjust score weights.</div>',
             unsafe_allow_html=True)
 
 st.markdown('#### Details and limits')
@@ -54,7 +60,7 @@ each trimmed at the 1st and 99th percentile and scaled from 0 to 1:
 | Crowded area | Population density | 20% |
 | Deprived area | Index of Multiple Deprivation 2025 score | 20% |
 
-The weights are a judgement, not an estimate. Change them in the sidebar, and see the **Evaluation** page for how much the ranking moves.
+The weights are a judgement, not an estimate. Change them under Adjust score weights in the side panel, and see the **Evaluation** page for how much the ranking moves.
 No machine learning is used for prediction.
 """)
 with st.expander("2. Time-of-day patterns"):

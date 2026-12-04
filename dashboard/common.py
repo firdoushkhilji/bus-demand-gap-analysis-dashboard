@@ -6,13 +6,16 @@ import streamlit as st
 
 DATA = Path(__file__).parent / "data"
 
-# ---------- palettes: black, beige and red ----------
-BLACK, RED, BEIGE, GREY = "#141414", "#c1121f", "#faf7f1", "#a39a8c"
+# ---------- palettes: dark green, bright green and grey ----------
+# Names kept from the old palette so the pages need no changes: BLACK = dark green, RED = bright green accent.
+BLACK, RED, BEIGE, GREY = "#05442a", "#0aa75c", "#e6e3e3", "#a9b2ac"
+DARK, GREEN, BAD = BLACK, RED, "#e11d2e"   # BAD (red) is used only for decreases
+BLUE, ORANGE, PURPLE = "#0aa75c", "#6fcf97", "#9ad9b6"   # one green family: series that need a second colour use mid and light green
 ASSETS = Path(__file__).parent / "assets"
-GAP = ["#f6efe0", "#f2b9a0", "#e8603f", "#c1121f", "#5c0a12"]          # beige -> red -> dark red
-FREQ = ["#efe8d8", "#b9ad98", "#6e6657", "#2e2a24", "#0d0d0d"]         # beige -> black
-CLUSTER_COL = {"High frequency, all day": "#141414", "Low frequency, all day": "#8f877c",
-               "Morning-peak heavy": "#d62828", "Off-peak only": "#8a5a2b", "No service": "#d9d2c5"}
+GAP = ["#e9f5ee", "#a9dcc0", "#4cc083", "#0a8f50", "#05442a"]          # pale mint -> dark green (darker = bigger gap)          # pale yellow -> orange -> deep red (hotter = bigger gap)
+FREQ = ["#eef3f0", "#c4d9cd", "#86b59d", "#3f7d63", "#0d3b2b"]         # pale grey-green -> deep green (darker = more buses)         # light blue -> navy (more buses = darker)
+CLUSTER_COL = {"High frequency, all day": "#05442a", "Low frequency, all day": "#9ad9b6",
+               "Morning-peak heavy": "#0aa75c", "Off-peak only": "#6b7d73", "No service": "#d5dbd7"}
 
 
 def hex2rgb(h):

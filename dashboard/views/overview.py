@@ -4,14 +4,18 @@ import plotly.graph_objects as go
 import pydeck as pdk
 import streamlit as st
 import streamlit.components.v1 as stc
-from common import GAP, FREQ, CLUSTER_COL, BLACK, RED, hex2rgb, ramp
+from common import GAP, FREQ, CLUSTER_COL, BLACK, RED, BAD, hex2rgb, ramp
 
 ctx = st.session_state["ctx"]
 view, place, N, W = ctx["view"].copy(), ctx["place"], ctx["N"], ctx["w"]
 
 # ---------- map controls ----------
 layer = st.sidebar.selectbox("Map layer", ["Demand-gap score", "Service frequency", "Service pattern (cluster)",
-                                           "Allocation change (vehicles)"])
+                                           "Allocation change (vehicles)"],
+                             help="**Demand-gap score**: how far bus service falls short of need (darker = bigger gap).\n\n"
+                                  "**Service frequency**: departures per hour in a time band (darker = more buses).\n\n"
+                                  "**Service pattern**: groups areas by when their buses run (all day, morning peak, off-peak only, none).\n\n"
+                                  "**Allocation change**: where the model moves buses to (green) and from (red).")
 band_label = "Morning (07-10)"
 if layer == "Service frequency":
     band_label = st.sidebar.selectbox("Time band", ["Morning (07-10)", "Off-peak (10-16)", "Evening (16-19)"])
@@ -19,27 +23,12 @@ alloc_band = "All day (daily model)"
 if layer == "Allocation change (vehicles)":
     alloc_band = st.sidebar.selectbox("Allocation for", ["All day (daily model)", "Morning (07-10)",
                                                           "Off-peak (10-16)", "Evening (16-19)"])
-EXPLAIN = {"Demand-gap score": "How far bus service falls short of need. Darker = bigger gap.",
-           "Service frequency": "How many buses an area gets per hour.",
-           "Service pattern (cluster)": "Groups areas by when their buses run (morning, all day, none).",
-           "Allocation change (vehicles)": "Where the model moves buses to and from."}
-st.sidebar.caption(EXPLAIN[layer])
 hl = st.sidebar.checkbox("Highlight the worst-served 10%", value=True,
                          help="Ranked within the area you selected. Other neighbourhoods are dimmed.")
 top_pct = 10 if hl else 0
 # True for the worst-served 10% of the current selection (ranked within the selection, not against all England)
 view["is_top"] = view["gap"].rank(ascending=False, method="first") <= len(view) * top_pct / 100
 
-first_visit = not st.session_state.get("seen_help", False)
-with st.expander("How to use this dashboard", expanded=first_visit):
-    h1, h2, h3, h4 = st.columns(4)
-    h1.markdown("**1. Choose a place.** Pick a city or local authority, and urban or rural, above the map. Every page follows your choice.")
-    h2.markdown("**2. Read the map.** Each dot is a neighbourhood. Darker red means a bigger gap between need and bus service. Hover for details. "
-                "Switch the layer in the sidebar to see frequency, patterns or where buses move.")
-    h3.markdown("**3. Look closer.** Search for a neighbourhood below the map to see what drives its score. "
-                "Use the other pages for the priority list, the vehicle allocation, time-of-day patterns and the evaluation.")
-    h4.markdown("**4. Test the weights.** The score weights in the sidebar are a judgement. Move them and watch whether the worst-served areas change.")
-st.session_state["seen_help"] = True
 
 mapcol, kpicol = st.columns([4.2, 1])
 v = view.copy()
@@ -49,13 +38,13 @@ if layer == "Demand-gap score":
     lo, hi = v["gap"].quantile([.02, .98])
     t = ((v["gap"] - lo) / max(hi - lo, 1e-9)).values
     rgb = ramp(t, GAP); v["value"] = "Gap score " + v["gap"].round(2).astype(str)
-    bar = (GAP, "Small gap", "Large gap")
+    bar = (GAP, "Small gap", "Large gap", "Higher score = bigger gap between need and provision.")
 elif layer == "Service frequency":
     col = {"Morning (07-10)": "freq_morning", "Off-peak (10-16)": "freq_off_peak", "Evening (16-19)": "freq_evening"}[band_label]
     # Log scale: frequency is very skewed, so linear colours would show almost every area as "few buses"
     t = (np.log1p(v[col]) / max(np.log1p(v[col].quantile(.98)), 1e-9)).values
     rgb = ramp(t, FREQ); v["value"] = v[col].round(1).astype(str) + " departures/hour"
-    bar = (FREQ, "Few departures", "Many (log scale)")
+    bar = (FREQ, "Few departures", "Many (log scale)", "Darker = more buses an hour.")
 elif layer == "Service pattern (cluster)":
     rgb = np.array([hex2rgb(CLUSTER_COL[c]) for c in v["cluster_name"]], dtype=np.uint8)
     v["value"] = v["cluster_name"]
@@ -66,10 +55,10 @@ else:
     # Scale by the 98th percentile of the absolute change so colours balance either side of zero ("or 1" avoids dividing by zero)
     m = dlt.abs().quantile(.98) or 1
     t = (dlt / m).clip(-1, 1).values
-    # Buses removed shade black, buses added shade red
-    rgb = np.where(t[:, None] < 0, ramp(-t, ["#eeeeee", "#141414"]), ramp(t, ["#eeeeee", "#c1121f"]))
+    # Buses removed shade red, buses added shade green
+    rgb = np.where(t[:, None] < 0, ramp(-t, ["#eeeeee", BAD]), ramp(t, ["#eeeeee", RED]))
     v["value"] = dlt.round(2).astype(str) + " vehicles"
-    bar = (["#141414", "#eeeeee", "#c1121f"], "Vehicles removed", "Vehicles added")
+    bar = ([BAD, "#eeeeee", RED], "Vehicles removed", "Vehicles added", "Change = suggested minus today.")
 # Worst-served dots are drawn solid and the rest faded (one opacity for all when the highlight is off)
 alpha = np.where(v["is_top"].values, 235, 70) if top_pct else np.full(len(v), 200)
 v["r"], v["g"], v["b"], v["a"] = rgb[:, 0], rgb[:, 1], rgb[:, 2], alpha
@@ -94,14 +83,15 @@ pts = pdk.Layer("ScatterplotLayer", id="lsoa", data=v[["lon", "lat", "r", "g", "
                 radius_min_pixels=rmin, radius_max_pixels=rmax, pickable=True)
 
 # ---------- legend row + pin toggle ----------
-_l, _r = mapcol.columns([5, 1.2])
+_l, _r = mapcol.columns([6.4, 1.5])
 if bar:
     grad = ", ".join(bar[0])
     legend = (f"<span style='font-size:.78rem'>{bar[1]}</span> <span style='display:inline-block;vertical-align:middle;width:150px;height:9px;"
-              f"border-radius:5px;background:linear-gradient(90deg,{grad});margin:0 .35rem'></span><span style='font-size:.78rem'>{bar[2]}</span>")
+              f"border-radius:5px;background:linear-gradient(90deg,{grad});margin:0 .35rem'></span><span style='font-size:.78rem'>{bar[2]}</span>"
+              f"<span style='font-size:.78rem;color:#5f6b64'> &nbsp;·&nbsp; {bar[3]}</span>")
 else:
     legend = " &nbsp;".join(f"<span style='font-size:.78rem'><span style='color:{c}'>●</span> {n}</span>" for n, c in CLUSTER_COL.items())
-_l.markdown(f"<div style='padding-top:.3rem'>{legend}<span style='font-size:.78rem;color:#6b7378'> &nbsp;·&nbsp; one dot per neighbourhood. Hover for details.</span></div>",
+_l.markdown(f"<div style='padding-top:.3rem'>{legend}</div>",
             unsafe_allow_html=True)
 unpinned = _r.toggle("Unpin map", value=False, key="unpin_map",
                      help="The map is pinned by default so it does not move while you scroll. Unpin it to zoom and pan.")
@@ -142,40 +132,15 @@ kpicol.metric("Unmet demand cut (model estimate)", f"-{red:.0%}",
               help="Estimated, under the model's assumptions (population-based demand, fixed fleet). The model works per region type "
                    "(London, metropolitan, other), so for one city this is that city's share of the regional result. See Vehicle allocation.")
 
-# ---------- key findings (change with the selection) ----------
-d_all = ctx["d"]
-B3 = ["freq_morning", "freq_off_peak", "freq_evening"]
-no_am, eng_no_am = (view["freq_morning"] == 0).mean(), (d_all["freq_morning"] == 0).mean()
-med_view, med_eng = view[B3].mean(axis=1).median(), d_all[B3].mean(axis=1).median()
-worst = view.nlargest(1, "gap").iloc[0]
-cut = d_all["gap"].quantile(0.9)
-if place == "All England" and ctx["area"] == "All":
-    worst10 = view[view["gap"] >= cut]
-    f1 = (f"The worst-served 10% of neighbourhoods hold **{worst10['population'].sum() / 1e6:.1f} million** residents, "
-          f"**{(worst10['Urban_rura'] == 'Rural').mean():.0%}** of them in rural neighbourhoods.")
-else:
-    f1 = f"**{(view['gap'] >= cut).mean():.0%}** of neighbourhoods here are in the worst-served 10% of England (England overall: 10%)."
-with st.container(border=True):
-    st.markdown("##### Key findings for this selection")
-    st.markdown(f"- {f1}\n"
-                f"- **{no_am:.1%}** have no bus service between 07:00 and 10:00 on the sample weekday (England: {eng_no_am:.1%}).\n"
-                f"- Typical service is **{med_view:.1f}** departures an hour, against **{med_eng:.1f}** across England.\n"
-                f"- Biggest gap: **{worst['LSOA21NM']}** (score {worst['gap']:.2f}).")
-
 # ---------- inspect one neighbourhood ----------
 st.markdown("##### Look up a neighbourhood")
-q1, q2 = st.columns([1.2, 2])
-query = q1.text_input("Search by name", placeholder="e.g. Leeds 054A, or part of a name", label_visibility="collapsed")
-pool = view[view["LSOA21NM"].str.contains(query.strip(), case=False, regex=False)] if query.strip() else view.nlargest(30, "gap")
-pool = pool.nlargest(30, "gap")
-label = lambda r: f"{r['LSOA21NM']}  (gap {r['gap']:.2f})"
-opts = {r["LSOA21CD"]: label(r) for _, r in pool.iterrows()}
-sel = None
-if opts:
-    sel = q2.selectbox("Neighbourhood", list(opts), format_func=lambda c: opts[c], label_visibility="collapsed",
-                       help="Shows the 30 biggest-gap matches. With no search text, the 30 worst-served areas in your selection.")
-else:
-    q2.caption("No neighbourhood matches that name in the selected area.")
+st.caption("Higher score = bigger gap between need and provision.")
+vs = view.sort_values("gap", ascending=False)
+labs = (vs["LSOA21NM"] + "  (gap " + vs["gap"].map("{:.2f}".format) + ")").tolist()
+lab2code = dict(zip(labs, vs["LSOA21CD"]))
+pick = st.selectbox("Neighbourhood", labs, index=0, label_visibility="collapsed",
+                    help="Click and type to search any neighbourhood by name. The list starts with the biggest gaps.")
+sel = lab2code.get(pick)
 if sel and sel in set(view["LSOA21CD"]):
     r = view[view["LSOA21CD"] == sel].iloc[0]
     n_all = len(ctx["d"])
@@ -189,7 +154,7 @@ if sel and sel in set(view["LSOA21CD"]):
     with c2:
         idx = ctx["d"].index[ctx["d"]["LSOA21CD"] == sel][0]
         parts = (N.loc[idx] * W).rename({"access": "Far from a stop", "supply": "Few buses per person", "density": "Crowded", "deprivation": "Deprived"})
-        fig = go.Figure(go.Bar(x=parts.values, y=parts.index, orientation="h", marker_color=BLACK,
+        fig = go.Figure(go.Bar(x=parts.values, y=parts.index, orientation="h", marker_color=GAP[3],
                                text=[f"{x:.2f}" for x in parts.values], textposition="outside"))
         fig.update_layout(title=dict(text="What drives this score (weighted)", font=dict(size=12)), height=190, margin=dict(l=10, r=30, t=30, b=5),
                           paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", xaxis=dict(range=[0, max(parts.max() * 1.3, .1)], showgrid=False),
