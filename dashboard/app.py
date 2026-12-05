@@ -91,6 +91,8 @@ if not on_about:
                           help="Type to search, e.g. Manchester, Leeds, Bristol. Applies to every page.")
     area = pc2.radio("Area type", ["All", "Urban", "Rural"], horizontal=True, label_visibility="collapsed", key="area_sel")
 
+side_slot = st.sidebar.container()   # page controls (e.g. the map highlight) sit here, between the menu and the weights
+
 # ---------- score weights (sidebar, apply to every page) ----------
 DEFAULT_W = {"access": 30, "supply": 30, "density": 20, "deprivation": 20}
 with st.sidebar.expander("Adjust score weights", expanded=True):
@@ -163,7 +165,7 @@ if "_boot" not in st.session_state:
         }, 150);
         </script>""", height=0)
 
-st.session_state["ctx"] = {"d": d, "view": view, "place": place, "area": area, "N": N, "w": w / w.sum(), "same_top10": same}
+st.session_state["ctx"] = {"d": d, "view": view, "place": place, "area": area, "N": N, "w": w / w.sum(), "same_top10": same, "side_slot": side_slot}
 # Run the page chosen in the side navigation
 pg.run()
 

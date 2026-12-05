@@ -10,27 +10,29 @@ ctx = st.session_state["ctx"]
 view, place, N, W = ctx["view"].copy(), ctx["place"], ctx["N"], ctx["w"]
 
 # ---------- map controls ----------
-layer = st.sidebar.selectbox("Map layer", ["Demand-gap score", "Service frequency", "Service pattern (cluster)",
-                                           "Allocation change (vehicles)"],
-                             help="**Demand-gap score**: how far bus service falls short of need (darker = bigger gap).\n\n"
-                                  "**Service frequency**: departures per hour in a time band (darker = more buses).\n\n"
-                                  "**Service pattern**: groups areas by when their buses run (all day, morning peak, off-peak only, none).\n\n"
-                                  "**Allocation change**: where the model moves buses to (green) and from (red).")
+mapcol, kpicol = st.columns([4.2, 1])
+_c1, _c2, _ = mapcol.columns([1.5, 1.3, 2])
+layer = _c1.selectbox("Map layer", ["Demand-gap score", "Service frequency", "Service pattern (cluster)",
+                                    "Allocation change (vehicles)"],
+                      help="**Demand-gap score**: how far bus service falls short of need (darker = bigger gap).\n\n"
+                           "**Service frequency**: departures per hour in a time band (darker = more buses).\n\n"
+                           "**Service pattern**: groups areas by when their buses run (all day, morning peak, off-peak only, none).\n\n"
+                           "**Allocation change**: where the model moves buses to (green) and from (red).")
 band_label = "Morning (07-10)"
 if layer == "Service frequency":
-    band_label = st.sidebar.selectbox("Time band", ["Morning (07-10)", "Off-peak (10-16)", "Evening (16-19)"])
+    band_label = _c2.selectbox("Time band", ["Morning (07-10)", "Off-peak (10-16)", "Evening (16-19)"])
 alloc_band = "All day (daily model)"
 if layer == "Allocation change (vehicles)":
-    alloc_band = st.sidebar.selectbox("Allocation for", ["All day (daily model)", "Morning (07-10)",
-                                                          "Off-peak (10-16)", "Evening (16-19)"])
-hl = st.sidebar.checkbox("Highlight the worst-served 10%", value=True,
-                         help="Ranked within the area you selected. Other neighbourhoods are dimmed.")
+    alloc_band = _c2.selectbox("Allocation for", ["All day (daily model)", "Morning (07-10)",
+                                                  "Off-peak (10-16)", "Evening (16-19)"])
+with ctx["side_slot"]:   # side panel: directly under the menu, above the score weights
+    hl = st.checkbox("Highlight the worst-served 10%", value=True,
+                     help="Ranked within the area you selected. Other neighbourhoods are dimmed.")
 top_pct = 10 if hl else 0
 # True for the worst-served 10% of the current selection (ranked within the selection, not against all England)
 view["is_top"] = view["gap"].rank(ascending=False, method="first") <= len(view) * top_pct / 100
 
 
-mapcol, kpicol = st.columns([4.2, 1])
 v = view.copy()
 bar = None   # (colour stops, low label, high label) for a continuous legend
 if layer == "Demand-gap score":
